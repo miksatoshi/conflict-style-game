@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>対立解決スタイル診断ゲーム</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/dist/tabler-icons.min.css">
+<style>
+:root {
+  --bg: #ffffff;
+  --bg-secondary: #f5f4f0;
+  --text: #1a1a18;
+  --text-secondary: #5f5e5a;
+  --border: rgba(0,0,0,0.14);
+  --accent: #185fa5;
+  --accent-bg: #e6f1fb;
+  --success: #3b6d11;
+  --success-bg: #eaf3de;
+  --danger: #a32d2d;
+  --danger-bg: #fcebeb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1a;
+    --bg-secondary: #2c2c2a;
+    --text: #f1efe8;
+    --text-secondary: #b4b2a9;
+    --border: rgba(255,255,255,0.16);
+    --accent: #85b7eb;
+    --accent-bg: #0c447c;
+    --success: #97c459;
+    --success-bg: #27500a;
+    --danger: #f09595;
+    --danger-bg: #791f1f;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  line-height: 1.6;
+}
+.container { max-width: 480px; margin: 0 auto; padding: 20px 16px 64px; }
+h1 { font-size: 19px; font-weight: 500; margin: 0 0 4px; }
+h2 { font-size: 16px; font-weight: 500; margin: 0 0 8px; }
+.intro { font-size: 13px; color: var(--text-secondary); margin: 0 0 20px; }
+.scale-legend {
+  display: flex; justify-content: space-between; font-size: 12px;
+  color: var(--text-secondary); background: var(--bg-secondary);
+  border-radius: 8px; padding: 8px 12px; margin-bottom: 20px;
+}
+.question { margin-bottom: 18px; padding-bottom: 18px; border-bottom: 0.5px solid var(--border); }
+.question p { font-size: 14px; margin: 0 0 10px; }
+.likert-row { display: flex; gap: 6px; }
+.likert-row button {
+  flex: 1; padding: 10px 0; font-size: 14px; font-family: inherit;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  border-radius: 8px; min-height: 40px;
+}
+.likert-labels { display: flex; justify-content: space-between; margin-top: 4px; }
+.likert-labels span { font-size: 11px; color: var(--text-secondary); }
+button { -webkit-tap-highlight-color: transparent; }
+button:active { transform: scale(0.97); }
+.primary-btn {
+  width: 100%; padding: 13px 0; font-size: 15px; font-weight: 500;
+  border: none; border-radius: 8px; background: var(--accent);
+  color: var(--bg); font-family: inherit; margin-top: 4px;
+}
+.primary-btn:disabled { opacity: 0.4; }
+.ghost-btn {
+  font-size: 13px; padding: 6px 10px; border: 1px solid var(--border);
+  background: transparent; color: var(--text); border-radius: 8px; font-family: inherit;
+}
+#results-section { display: none; }
+.top-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.trait-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.trait-row .label { width: 96px; font-size: 12px; color: var(--text-secondary); flex-shrink: 0; }
+.trait-row .track { flex: 1; height: 8px; background: var(--bg-secondary); border-radius: 6px; overflow: hidden; }
+.trait-row .fill { height: 100%; background: var(--accent); }
+.trait-row .value { width: 26px; font-size: 13px; font-weight: 500; text-align: right; flex-shrink: 0; }
+.style-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 28px; }
+.style-card {
+  background: var(--bg); border: 0.5px solid var(--border); border-radius: 12px; padding: 14px;
+}
+.style-card .badge { font-size: 10px; color: var(--text-secondary); }
+.style-card .name { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 14px; font-weight: 500; }
+.scenario-options { display: flex; flex-direction: column; gap: 8px; }
+.scenario-options button {
+  text-align: left; padding: 12px; font-size: 13px; font-family: inherit;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 8px;
+}
+.feedback {
+  margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+  display: flex; gap: 8px; align-items: flex-start; font-size: 13px;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>対立解決スタイル診断ゲーム</h1>
+  <p class="intro">思い浮かべる人を一人決めて、その人の普段の様子を想像しながら10個の質問に答えてください(簡易的な推定です。エンタメとしてお楽しみください)</p>
+
+  <div id="quiz-section">
+    <div class="scale-legend">
+      <span>1: そうでない</span>
+      <span>5: そう</span>
+    </div>
+    <div id="questions"></div>
+    <button id="diagnose-btn" class="primary-btn" type="button" disabled>診断する</button>
+  </div>
+
+  <div id="results-section">
+    <div class="top-row">
+      <h2 style="margin:0;">推定プロファイル</h2>
+      <button id="reset-btn" class="ghost-btn" type="button"><i class="ti ti-refresh" aria-hidden="true" style="font-size:14px;vertical-align:-2px;margin-right:4px;"></i>別の人でやり直す</button>
+    </div>
+    <div id="trait-bars" style="margin-bottom:24px;"></div>
+
+    <p style="font-size:12px;color:var(--text-secondary);margin:0 0 8px;">対立解決スタイル予測</p>
+    <div id="style-cards" class="style-cards"></div>
+
+    <div id="game-section">
+      <h2>ミニゲーム: どの対応がNG?</h2>
+      <p id="scenario-text" style="font-size:14px;color:var(--text-secondary);margin:0 0 12px;"></p>
+      <div id="scenario-options" class="scenario-options"></div>
+      <div id="scenario-feedback"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const QUESTIONS = [
+  {id:'q1', text:'抽象的な理論や新しいアイデアについて考えるのが好きだ'},
+  {id:'q2', text:'慣れたやり方より、新しいやり方を試したい'},
+  {id:'q3', text:'物事を計画的・几帳面に進める方だ'},
+  {id:'q4', text:'締め切りや約束は多少無理してでも守る'},
+  {id:'q5', text:'大人数の場にいるとエネルギーが湧いてくる'},
+  {id:'q6', text:'初対面の人にも自分から話しかける方だ'},
+  {id:'q7', text:'対立が起きたとき、相手の意見に譲ることが多い'},
+  {id:'q8', text:'人の頼みを断るのが苦手な方だ'},
+  {id:'q9', text:'ちょっとしたことで不安になったり気分が沈んだりしやすい'},
+  {id:'q10', text:'プレッシャーがかかる場面で緊張しやすい'}
+];
+
+const TRAIT_LABELS = {O:'開放性', C:'誠実性', E:'外向性', A:'協調性', N:'神経症的傾向'};
+
+const STYLES = {
+  competing:      {label:'競争型',   icon:'ti-swords'},
+  collaborating:  {label:'協調型',   icon:'ti-users'},
+  compromising:   {label:'妥協型',   icon:'ti-scale'},
+  avoiding:       {label:'回避型',   icon:'ti-door-exit'},
+  accommodating:  {label:'譲歩型',   icon:'ti-heart-handshake'}
+};
+
+const OPPOSITE = {competing:'accommodating', accommodating:'competing', collaborating:'avoiding', avoiding:'collaborating', compromising:null};
+
+const COMMENTARY = {
+  competing:     {best:'直球で意見をぶつけてきた。この人には正面からの議論が一番響く。逃げ腰な態度より、堂々と反論してくる相手を信頼する傾向がある。', ng:'自分の意見を引っ込めて相手を立てると、弱さや志の低さと受け取られ、逆に軽んじられやすい。'},
+  collaborating: {best:'一緒に第三案を探そうという姿勢は好感度が高い。知的好奇心が刺激されて建設的な議論に発展しやすい。', ng:'結論を急かして一方的に話を流してしまうと「聞く気がない」と強い反発を招く。'},
+  compromising:  {best:'取引ベースの提案は受け入れられやすい。お互い痛み分けというフレームが落としどころとして機能する。', ng:'白黒つけようと極端な決着を迫ると疲弊させてしまい、話し合い自体を避けられるようになる。'},
+  avoiding:      {best:'即決を迫らず、考える時間や持ち帰りの余地を残すと安心して話せるようになる。', ng:'その場で白黒つけようと詰め寄ると強いストレスを与え、それ以降その話題自体を避けられるようになる。'},
+  accommodating: {best:'関係性を大事にする姿勢を見せながら相談すると、本音を引き出しやすく信頼関係が深まる。', ng:'論理で押し切って言い負かそうとすると、表面上は同意しても内心の不満が蓄積し、後で人間関係に響く。'}
+};
+
+const SCENARIO_TEXT = '会議中に意見の対立が起きた。あなたはこの人にどう声をかける?';
+const SCENARIO_OPTIONS = [
+  {style:'competing', text:'はっきり反対意見をぶつけて、自分の案を押す'},
+  {style:'collaborating', text:'「お互いの意見を活かせる案を一緒に考えよう」と提案する'},
+  {style:'compromising', text:'「ここはお互い半分ずつ譲ろう」と持ちかける'},
+  {style:'avoiding', text:'「今日は一旦保留にして、また今度話そう」と流す'},
+  {style:'accommodating', text:'「あなたの意見を優先するよ」と自分の主張を引っ込める'}
+];
+
+const answers = {};
+let primaryStyle = null;
+
+function selectAnswer(id, val, btnRow) {
+  answers[id] = val;
+  Array.from(btnRow.children).forEach((b, idx) => {
+    const v = idx + 1;
+    if (v === val) {
+      b.style.background = 'var(--accent-bg)';
+      b.style.borderColor = 'var(--accent)';
+      b.style.color = 'var(--accent)';
+    } else {
+      b.style.background = '';
+      b.style.borderColor = '';
+      b.style.color = '';
+    }
+  });
+  document.getElementById('diagnose-btn').disabled = Object.keys(answers).length < QUESTIONS.length;
+}
+
+function renderQuestions() {
+  const container = document.getElementById('questions');
+  container.innerHTML = '';
+  QUESTIONS.forEach((q, i) => {
+    const row = document.createElement('div');
+    row.className = 'question';
+    const label = document.createElement('p');
+    label.textContent = (i + 1) + '. ' + q.text;
+    row.appendChild(label);
+    const btnRow = document.createElement('div');
+    btnRow.className = 'likert-row';
+    for (let v = 1; v <= 5; v++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = v;
+      b.addEventListener('click', () => selectAnswer(q.id, v, btnRow));
+      btnRow.appendChild(b);
+    }
+    row.appendChild(btnRow);
+    const labels = document.createElement('div');
+    labels.className = 'likert-labels';
+    labels.innerHTML = '<span>そうでない</span><span>そう</span>';
+    row.appendChild(labels);
+    container.appendChild(row);
+  });
+}
+
+function avg(a, b) { return (answers[a] + answers[b]) / 2; }
+
+function renderTraitBars(scores) {
+  const container = document.getElementById('trait-bars');
+  container.innerHTML = '';
+  ['O','C','E','A','N'].forEach(key => {
+    const row = document.createElement('div');
+    row.className = 'trait-row';
+    row.innerHTML =
+      '<span class="label">' + TRAIT_LABELS[key] + '</span>' +
+      '<div class="track"><div class="fill" style="width:' + (scores[key]/5*100) + '%;"></div></div>' +
+      '<span class="value">' + scores[key].toFixed(1) + '</span>';
+    container.appendChild(row);
+  });
+}
+
+function renderStyleCards(primary, secondary) {
+  const container = document.getElementById('style-cards');
+  container.innerHTML = '';
+  [[primary,'第一候補'], [secondary,'第二候補']].forEach(([key, badge]) => {
+    const card = document.createElement('div');
+    card.className = 'style-card';
+    card.innerHTML =
+      '<span class="badge">' + badge + '</span>' +
+      '<div class="name"><i class="ti ' + STYLES[key].icon + '" aria-hidden="true" style="font-size:18px;"></i>' + STYLES[key].label + '</div>';
+    container.appendChild(card);
+  });
+}
+
+function renderScenario() {
+  document.getElementById('scenario-text').textContent = SCENARIO_TEXT;
+  const container = document.getElementById('scenario-options');
+  container.innerHTML = '';
+  const feedback = document.getElementById('scenario-feedback');
+  feedback.innerHTML = '';
+  SCENARIO_OPTIONS.forEach(opt => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = opt.text;
+    b.addEventListener('click', () => {
+      Array.from(container.children).forEach(c => { c.style.borderColor = ''; });
+      let text, icon, colorVar, bgVar;
+      if (opt.style === primaryStyle) {
+        text = COMMENTARY[primaryStyle].best; icon = 'ti-check'; colorVar = 'var(--success)'; bgVar = 'var(--success-bg)';
+      } else if (OPPOSITE[primaryStyle] === opt.style) {
+        text = COMMENTARY[primaryStyle].ng; icon = 'ti-x'; colorVar = 'var(--danger)'; bgVar = 'var(--danger-bg)';
+      } else {
+        text = '悪くはないけど、この人には特に刺さらない無難な対応。'; icon = 'ti-minus'; colorVar = 'var(--text-secondary)'; bgVar = 'var(--bg-secondary)';
+      }
+      b.style.borderColor = colorVar;
+      feedback.innerHTML =
+        '<div class="feedback" style="background:' + bgVar + '; color:' + colorVar + ';">' +
+          '<i class="ti ' + icon + '" aria-hidden="true" style="font-size:16px; margin-top:2px;"></i>' +
+          '<span>' + text + '</span>' +
+        '</div>';
+    });
+    container.appendChild(b);
+  });
+}
+
+function diagnose() {
+  const scores = {
+    O: avg('q1','q2'), C: avg('q3','q4'), E: avg('q5','q6'), A: avg('q7','q8'), N: avg('q9','q10')
+  };
+  const assertiveness = (6 - scores.A) * 0.5 + scores.E * 0.3 + (6 - scores.N) * 0.2;
+  const cooperativeness = scores.A * 0.6 + scores.C * 0.2 + (6 - scores.N) * 0.2;
+  const anchors = {competing:[5,1], collaborating:[5,5], compromising:[3,3], avoiding:[1,1], accommodating:[1,5]};
+  const ranked = Object.keys(anchors).map(key => {
+    const [ax, ay] = anchors[key];
+    return {key, d: Math.hypot(assertiveness - ax, cooperativeness - ay)};
+  }).sort((a, b) => a.d - b.d);
+  primaryStyle = ranked[0].key;
+  const secondaryStyle = ranked[1].key;
+
+  renderTraitBars(scores);
+  renderStyleCards(primaryStyle, secondaryStyle);
+  renderScenario();
+
+  document.getElementById('quiz-section').style.display = 'none';
+  document.getElementById('results-section').style.display = 'block';
+  window.scrollTo(0, 0);
+}
+
+function resetAll() {
+  Object.keys(answers).forEach(k => delete answers[k]);
+  renderQuestions();
+  document.getElementById('diagnose-btn').disabled = true;
+  document.getElementById('results-section').style.display = 'none';
+  document.getElementById('quiz-section').style.display = 'block';
+  window.scrollTo(0, 0);
+}
+
+renderQuestions();
+document.getElementById('diagnose-btn').addEventListener('click', diagnose);
+document.getElementById('reset-btn').addEventListener('click', resetAll);
+</script>
+</body>
+</html>
